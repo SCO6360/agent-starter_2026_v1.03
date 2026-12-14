@@ -1,0 +1,26 @@
+# Runs on the agent VM.  Chat with the agent:
+#   docker compose build
+#   docker compose run --rm agent
+
+services:
+  agent:
+    build:
+      context: ../..
+    image: agent-starter:latest
+    env_file: agent.env
+    # volumes:
+    #   # MCP servers (set MCP_CONFIG=/run/config/mcp.json in agent.env):
+    #   - ./mcp.json:/run/config/mcp.json:ro
+    #   # Only with the optional TLS gateway (set OLLAMA_CA_CERT=/run/certs/gateway-ca.crt):
+    #   - ./certs/ca.crt:/run/certs/gateway-ca.crt:ro
+    stdin_open: true
+    tty: true
+    # Least privilege: read-only filesystem, no Linux capabilities, no setuid,
+    # capped memory and process count.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 128

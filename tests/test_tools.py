@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from pydantic_ai import ModelRetry
 
@@ -28,3 +30,20 @@ def test_get_current_time():
 def test_get_current_time_unknown_zone():
     with pytest.raises(ModelRetry):
         get_current_time("Mars/Olympus_Mons")
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "((10**1000)**1000)**1000",  # nested powers used to hang the agent
+        "(2**4000) * (2**4000)",
+        "9**999 * 9**999 * 9**999",
+        "1+" * 300 + "1",  # too long
+        "1e308 * 10",  # float overflow to infinity
+    ],
+)
+def test_calculate_refuses_huge_work_quickly(expression):
+    start = time.monotonic()
+    with pytest.raises(ModelRetry):
+        calculate(expression)
+    assert time.monotonic() - start < 1

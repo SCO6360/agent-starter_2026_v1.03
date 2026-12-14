@@ -1,0 +1,39 @@
+# Proxmox VE firewall for your existing OLLAMA VM.
+# Install on the Proxmox host as /etc/pve/firewall/<VMID>.fw (VMID = the Ollama VM's ID).
+#
+# Example addresses (replace all of them):
+#   192.0.2.10  your admin machine
+#   192.0.2.20  agent VM
+#   192.0.2.21  Ollama VM (this one)
+#
+# Ollama has no login: anything that can reach port 11434 can also download,
+# replace and delete models through its API. This file lets only the agent VM
+# (and you) in.
+#
+# CAREFUL: with policy_in DROP, anything else that uses this Ollama today
+# (Open WebUI, other machines) stops working until you add a rule for it below.
+#
+# Also needed: firewall enabled at Datacenter -> Firewall -> Options, and the
+# "Firewall" checkbox ticked on this VM's network device (net0).
+
+[OPTIONS]
+enable: 1
+policy_in: DROP
+# Outbound stays open for now (model downloads, updates). Tighten later.
+policy_out: ACCEPT
+# Stop this VM from sending packets with any address but its own.
+ipfilter: 1
+
+[IPSET ipfilter-net0]
+192.0.2.21
+
+[RULES]
+# Ollama, for the agent VM only (plain http, option A).
+IN ACCEPT -source 192.0.2.20 -p tcp -dport 11434 -log nolog
+# Once you use the TLS gateway (option B), replace the agent's rule above with
+# this one, so the agent can only reach the gateway:
+# IN ACCEPT -source 192.0.2.20 -p tcp -dport 8443 -log nolog
+# Your other apps keep using Ollama directly on 11434, e.g.:
+# IN ACCEPT -source 192.0.2.30 -p tcp -dport 11434 -log nolog
+# SSH from your admin machine only.
+IN ACCEPT -source 192.0.2.10 -p tcp -dport 22 -log nolog

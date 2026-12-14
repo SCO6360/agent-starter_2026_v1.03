@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# agent-starter: MCP config (may hold tokens) and deployment secrets
+mcp.json
+deploy/**/certs/
+deploy/**/*.env
+!deploy/**/*.env.example

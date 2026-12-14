@@ -10,11 +10,13 @@ Needs ANTHROPIC_API_KEY in the environment or in .env.
 """
 
 import sys
+from pathlib import Path
 
 import anthropic
 from dotenv import load_dotenv
 from pydantic_ai import ModelRetry
 
+from agent_starter.security import for_terminal
 from agent_starter.tools import calculate, get_current_time
 
 MODEL = "claude-opus-5-5"
@@ -59,10 +61,12 @@ def run_tool(name: str, tool_input: dict) -> tuple[str, bool]:
         return func(**tool_input), False
     except ModelRetry as exc:  # our tools signal bad input this way
         return str(exc), True
+    except TypeError as exc:  # wrong or missing arguments
+        return f"Bad arguments for {name}: {exc}", True
 
 
 def main(prompt: str) -> None:
-    load_dotenv()
+    load_dotenv(Path.cwd() / ".env")
     client = anthropic.Anthropic()
     messages = [{"role": "user", "content": prompt}]
 
@@ -90,7 +94,7 @@ def main(prompt: str) -> None:
         for block in response.content:
             if block.type == "tool_use":
                 result, is_error = run_tool(block.name, block.input)
-                print(f"[tool] {block.name}({block.input}) -> {result}")
+                print(for_terminal(f"[tool] {block.name}({block.input}) -> {result}"))
                 tool_results.append(
                     {
                         "type": "tool_result",
@@ -104,7 +108,7 @@ def main(prompt: str) -> None:
     else:
         print(f"Stopped after {MAX_TURNS} turns.")
 
-    print("".join(b.text for b in response.content if b.type == "text"))
+    print(for_terminal("".join(b.text for b in response.content if b.type == "text")))
 
 
 if __name__ == "__main__":

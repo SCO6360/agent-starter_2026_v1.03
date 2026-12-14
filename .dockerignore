@@ -1,0 +1,11 @@
+# Only pyproject.toml, uv.lock, README.md and src/ are needed in the image.
+.git
+.venv
+.env
+*.env
+**/__pycache__
+.pytest_cache
+.ruff_cache
+deploy
+tests
+examples

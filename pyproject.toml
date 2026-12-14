@@ -9,7 +9,8 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 readme = "README.md"
 dependencies = [
-    "pydantic-ai-slim[anthropic,openai]>=2.81,<3",
+    "httpx2>=2.18,<3",
+    "pydantic-ai-slim[anthropic,mcp,openai]>=2.81,<3",
     "python-dotenv>=1",
     "tzdata>=2026.6",
 ]

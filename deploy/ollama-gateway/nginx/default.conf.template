@@ -1,0 +1,44 @@
+# Gateway in front of Ollama. ${OLLAMA_API_KEY} is filled in from gateway.env
+# when the container starts; nginx's own $variables are left alone.
+#
+# Only POST /v1/chat/completions with the right key gets through. Every other
+# path, including Ollama's admin API (/api/pull, /api/create, /api/delete ...),
+# returns 404 and never reaches Ollama.
+
+limit_req_zone $binary_remote_addr zone=llm:10m rate=60r/m;
+
+map $http_authorization $api_key_ok {
+    default                      0;
+    "Bearer ${OLLAMA_API_KEY}"   1;
+}
+
+server {
+    listen 8443 ssl;
+    http2 on;
+
+    ssl_certificate     /etc/nginx/certs/server.crt;
+    ssl_certificate_key /etc/nginx/certs/server.key;
+    ssl_protocols       TLSv1.3;
+
+    server_tokens off;
+    client_max_body_size 4m;   # whole conversation is sent each turn
+    access_log /dev/stdout;    # method, path, status, client IP (not the key or prompts)
+
+    location = /v1/chat/completions {
+        if ($api_key_ok = 0) { return 401; }
+        limit_except POST { deny all; }
+        limit_req zone=llm burst=20 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://127.0.0.1:11434;
+        proxy_set_header Authorization "";   # don't pass the key on to Ollama
+        proxy_set_header Host localhost;
+        proxy_http_version 1.1;
+        proxy_buffering off;                  # stream tokens as they are generated
+        proxy_read_timeout 300s;              # slow models on long answers
+    }
+
+    location / {
+        return 404;
+    }
+}

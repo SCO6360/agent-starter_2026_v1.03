@@ -1,9 +1,15 @@
-"""Agent tests use a scripted FunctionModel: no network, no API cost."""
+"""Agent tests use a scripted FunctionModel: no network, no API cost.
+
+test_agent_runs_tool_and_answers uses the example calculator tool; change it
+when you replace the example tools.
+"""
 
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_starter.agent import build_agent
+from agent_starter.prompts import load_prompt
+from agent_starter.tools import TOOLS
 
 
 def scripted_model(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -17,7 +23,7 @@ def scripted_model(messages: list[ModelMessage], info: AgentInfo) -> ModelRespon
 
 
 def test_agent_runs_tool_and_answers():
-    result = build_agent(FunctionModel(scripted_model)).run_sync("What is 6 times 7?")
+    result = build_agent(FunctionModel(scripted_model), toolsets=[]).run_sync("What is 6 times 7?")
     assert result.output == "The answer is 42."
 
 
@@ -29,6 +35,6 @@ def test_agent_exposes_tools_and_system_prompt():
         seen["instructions"] = messages[0].instructions
         return ModelResponse(parts=[TextPart("ok")])
 
-    build_agent(FunctionModel(capture)).run_sync("hi")
-    assert seen["tools"] == {"get_current_time", "calculate"}
-    assert "helpful assistant" in seen["instructions"]
+    build_agent(FunctionModel(capture), toolsets=[]).run_sync("hi")
+    assert seen["tools"] == {tool.__name__ for tool in TOOLS}
+    assert seen["instructions"] == load_prompt("system")

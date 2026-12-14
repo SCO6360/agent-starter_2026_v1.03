@@ -1,0 +1,24 @@
+# OPTIONAL: a TLS + API-key gateway in front of an Ollama you already run.
+# Runs on the Ollama VM, next to Ollama.  Start:  docker compose up -d
+#
+#   agent VM ──https:8443 + key──▶ gateway (nginx) ──▶ Ollama on this VM (port 11434)
+#
+# Ollama can keep serving your other apps on port 11434. The Proxmox firewall
+# (deploy/proxmox/) makes sure the agent VM can only reach port 8443.
+
+services:
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.30-alpine # runs as uid 101, not root
+    restart: unless-stopped
+    # Host networking, so the gateway can reach Ollama on the VM's 127.0.0.1.
+    # nginx then listens on the VM's port 8443 directly.
+    network_mode: host
+    env_file: gateway.env # OLLAMA_API_KEY=...
+    volumes:
+      # Rendered at startup into /etc/nginx/conf.d/default.conf (replacing the stock site).
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/entrypoint/05-require-api-key.sh:/docker-entrypoint.d/05-require-api-key.sh:ro
+      - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./certs/server.key:/etc/nginx/certs/server.key:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

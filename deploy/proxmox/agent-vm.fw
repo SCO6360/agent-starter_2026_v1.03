@@ -1,0 +1,44 @@
+# Proxmox VE firewall for the AGENT VM.
+# Install on the Proxmox host as /etc/pve/firewall/<VMID>.fw (VMID = the agent VM's ID).
+#
+# Example addresses (replace all of them):
+#   192.0.2.1   your DNS server (often the router)
+#   192.0.2.10  your admin machine
+#   192.0.2.20  agent VM (this one)
+#   192.0.2.21  Ollama VM
+#
+# Also needed: firewall enabled at Datacenter -> Firewall -> Options, and the
+# "Firewall" checkbox ticked on this VM's network device (net0).
+
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: DROP
+# Stop this VM from sending packets with any address but its own.
+ipfilter: 1
+
+[IPSET ipfilter-net0]
+192.0.2.20
+
+[RULES]
+# SSH from your admin machine only. Nothing else may connect in.
+IN ACCEPT -source 192.0.2.10 -p tcp -dport 22 -log nolog
+
+# Ollama, and only Ollama's port (plain http, option A).
+OUT ACCEPT -dest 192.0.2.21 -p tcp -dport 11434 -log nolog
+# With the optional TLS gateway (option B), use this instead:
+# OUT ACCEPT -dest 192.0.2.21 -p tcp -dport 8443 -log nolog
+
+# Remote MCP servers: one rule per server, e.g.
+# OUT ACCEPT -dest 192.0.2.40 -p tcp -dport 443 -log nolog
+
+# DNS to your own DNS server only: DNS to anywhere can be used to sneak data out.
+OUT ACCEPT -dest 192.0.2.1 -p udp -dport 53 -log nolog
+OUT ACCEPT -dest 192.0.2.1 -p tcp -dport 53 -log nolog
+# Time.
+OUT ACCEPT -p udp -dport 123 -log nolog
+# HTTPS to the internet: needed for Claude (api.anthropic.com), internet MCP
+# servers, OS updates and building the image. If you only use Ollama and local
+# MCP servers, disable this rule after setup: a compromised agent then has
+# nowhere to send data.
+OUT ACCEPT -p tcp -dport 443 -log nolog
